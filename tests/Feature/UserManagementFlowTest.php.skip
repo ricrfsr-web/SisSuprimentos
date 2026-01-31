@@ -1,0 +1,175 @@
+<?php
+
+namespace Tests\Feature;
+
+use Tests\TestCase;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\WithoutMiddleware;
+use App\Models\User;
+use App\Models\Profile;
+
+class UserManagementFlowTest extends TestCase
+{
+    use RefreshDatabase, WithoutMiddleware;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->artisan('db:seed', ['--class' => 'ProfileSeeder']);
+    }
+
+    public function test_non_admin_cannot_access_user_management()
+    {
+        $user = User::factory()->create(['role' => 'demandante']);
+        $demanданteProfile = Profile::where('slug', 'demandante')->first();
+        $user->profiles()->attach($demanданteProfile->id);
+
+        $response = $this->actingAs($user)->get(route('admin.users.index'));
+        
+        $response->assertStatus(403);
+    }
+
+    public function test_admin_can_create_new_user()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin->profiles()->attach($adminProfile->id);
+
+
+        $response = $this->actingAs($admin)->post(route('admin.users.store'), [
+            'full_name' => 'Test User',
+            'email' => 'test@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'profiles' => ['gestor'],
+            'cpf' => '123.456.789-00',
+            'siape' => '1234567',
+            'lotacao' => 'Test Department',
+            'lotacao_local' => 'Local',
+            'lotacao_macro' => 'Macro',
+        ]);
+
+        $response->assertRedirect(route('admin.users.index'));
+        $this->assertDatabaseHas('users', [
+            'email' => 'test@example.com',
+            'full_name' => 'Test User',
+        ]);
+        
+        $user = User::where('email', 'test@example.com')->first();
+        $this->assertTrue($user->profiles()->where('slug', 'gestor')->exists());
+    }
+
+    public function test_admin_can_edit_existing_user()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin->profiles()->attach($adminProfile->id);
+
+        $user = User::factory()->create([
+            'full_name' => 'Original Name',
+            'email' => 'original@example.com',
+        ]);
+        $gestorProfile = Profile::where('slug', 'gestor')->first();
+        $user->profiles()->attach($gestorProfile->id);
+
+
+        $response = $this->actingAs($admin)->put(route('admin.users.update', $user->id), [
+            'full_name' => 'Updated Name',
+            'email' => 'updated@example.com',
+            'profiles' => ['suprido'],
+            'cpf' => '987.654.321-00',
+            'siape' => '7654321',
+            'lotacao' => 'Updated Department',
+            'lotacao_local' => 'Updated Local',
+            'lotacao_macro' => 'Updated Macro',
+        ]);
+
+        $response->assertRedirect(route('admin.users.index'));
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'email' => 'updated@example.com',
+            'full_name' => 'Updated Name',
+        ]);
+        
+        $user->refresh();
+        $this->assertTrue($user->profiles()->where('slug', 'suprido')->exists());
+        $this->assertFalse($user->profiles()->where('slug', 'gestor')->exists());
+    }
+
+    public function test_admin_can_delete_user()
+    {
+        $admin1 = User::factory()->create(['role' => 'admin']);
+        $admin2 = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin1->profiles()->attach($adminProfile->id);
+        $admin2->profiles()->attach($adminProfile->id);
+
+        $user = User::factory()->create(['role' => 'demandante']);
+        $demanданteProfile = Profile::where('slug', 'demandante')->first();
+        $user->profiles()->attach($demanданteProfile->id);
+
+
+        $response = $this->actingAs($admin1)->delete(route('admin.users.destroy', $user->id));
+
+        $response->assertRedirect(route('admin.users.index'));
+        $this->assertDatabaseMissing('users', ['id' => $user->id]);
+    }
+
+    public function test_admin_cannot_delete_self()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin->profiles()->attach($adminProfile->id);
+
+
+        $response = $this->actingAs($admin)->delete(route('admin.users.destroy', $admin->id));
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_cannot_delete_last_admin()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin->profiles()->attach($adminProfile->id);
+
+        $user = User::factory()->create(['role' => 'demandante']);
+        $demanданteProfile = Profile::where('slug', 'demandante')->first();
+        $user->profiles()->attach($demanданteProfile->id);
+
+
+        $response = $this->actingAs($admin)->delete(route('admin.users.destroy', $admin->id));
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('users', ['id' => $admin->id]);
+    }
+
+    public function test_admin_can_update_user_password()
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $adminProfile = Profile::where('slug', 'admin')->first();
+        $admin->profiles()->attach($adminProfile->id);
+
+        $user = User::factory()->create(['full_name' => 'Test User']);
+        $gestorProfile = Profile::where('slug', 'gestor')->first();
+        $user->profiles()->attach($gestorProfile->id);
+
+        $oldPassword = $user->password;
+
+
+        $response = $this->actingAs($admin)->put(route('admin.users.update', $user->id), [
+            'full_name' => 'Test User',
+            'email' => $user->email,
+            'password' => 'newpassword123',
+            'password_confirmation' => 'newpassword123',
+            'profiles' => ['gestor'],
+            'lotacao' => $user->lotacao,
+        ]);
+
+        $response->assertRedirect(route('admin.users.index'));
+        
+        $user->refresh();
+        $this->assertNotEquals($oldPassword, $user->password);
+    }
+}

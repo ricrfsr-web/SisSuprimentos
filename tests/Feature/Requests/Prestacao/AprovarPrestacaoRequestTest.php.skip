@@ -1,0 +1,200 @@
+<?php
+
+namespace Tests\Feature\Requests\Prestacao;
+
+use App\Http\Requests\Prestacao\AprovarPrestacaoRequest;
+use App\Models\PrestacaoContas;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+/**
+ * Testes para AprovarPrestacaoRequest
+ * 
+ * Testa:
+ * - Autorização (can approve)
+ * - Validação de ação obrigatória (aprovar/rejeitar)
+ * - Observação obrigatória ao rejeitar
+ * - Mensagens de erro em português
+ */
+class AprovarPrestacaoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $ordenador;
+    protected User $demandante;
+    protected Suprimento $suprimento;
+    protected PrestacaoContas $prestacao;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->ordenador = User::factory()->create(['role' => 'ordenador']);
+        $this->demandante = User::factory()->create(['role' => 'demandante']);
+        
+        $this->suprimento = Suprimento::factory()->create([
+            'proprietario_id' => $this->demandante->id,
+        ]);
+
+        $this->prestacao = PrestacaoContas::factory()->create([
+            'suprimento_id' => $this->suprimento->id,
+            'status' => 'em_aprovacao',
+        ]);
+    }
+
+    /** @test */
+    public function ordenador_can_approve_prestacao()
+    {
+        $request = new AprovarPrestacaoRequest();
+        $request->setUserResolver(fn() => $this->ordenador);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->prestacao));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function demandante_cannot_approve_prestacao()
+    {
+        $request = new AprovarPrestacaoRequest();
+        $request->setUserResolver(fn() => $this->demandante);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->prestacao));
+
+        $this->assertFalse($request->authorize());
+    }
+
+    /** @test */
+    public function validation_passes_with_aprovar_action()
+    {
+        $data = ['acao' => 'aprovar'];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function validation_passes_with_rejeitar_and_observacao()
+    {
+        $data = [
+            'acao' => 'rejeitar',
+            'observacao' => 'Documentação incompleta.',
+        ];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function acao_is_required()
+    {
+        $data = [];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Ação obrigatória.', $validator->errors()->first('acao'));
+    }
+
+    /** @test */
+    public function acao_must_be_valid_value()
+    {
+        $data = ['acao' => 'invalida'];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Ação inválida. Opções: aprovar ou rejeitar.', $validator->errors()->first('acao'));
+    }
+
+    /** @test */
+    public function observacao_is_required_when_rejeitar()
+    {
+        $data = ['acao' => 'rejeitar'];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Observação obrigatória ao rejeitar prestação.', $validator->errors()->first('observacao'));
+    }
+
+    /** @test */
+    public function observacao_is_not_required_when_aprovar()
+    {
+        $data = ['acao' => 'aprovar'];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function observacao_can_be_provided_when_aprovar()
+    {
+        $data = [
+            'acao' => 'aprovar',
+            'observacao' => 'Documentação correta.',
+        ];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function observacao_cannot_exceed_1000_characters()
+    {
+        $data = [
+            'acao' => 'rejeitar',
+            'observacao' => str_repeat('a', 1001),
+        ];
+
+        $request = new AprovarPrestacaoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Observação não pode exceder 1000 caracteres.', $validator->errors()->first('observacao'));
+    }
+
+    /** @test */
+    public function accepts_valid_actions()
+    {
+        $validActions = ['aprovar', 'rejeitar'];
+
+        foreach ($validActions as $action) {
+            $data = ['acao' => $action];
+            
+            if ($action === 'rejeitar') {
+                $data['observacao'] = 'Motivo da rejeição';
+            }
+
+            $request = new AprovarPrestacaoRequest();
+            $validator = Validator::make($data, $request->rules(), $request->messages());
+
+            $this->assertTrue($validator->passes(), "Ação '{$action}' deveria ser válida.");
+        }
+    }
+
+    /**
+     * Cria um mock de Route com parâmetro 'prestacao'
+     */
+    protected function createMockRoute(PrestacaoContas $prestacao)
+    {
+        return new class($prestacao) {
+            public function __construct(protected PrestacaoContas $prestacao) {}
+            public function parameter($key) {
+                return $key === 'prestacao' ? $this->prestacao : null;
+            }
+        };
+    }
+}

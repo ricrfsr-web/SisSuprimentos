@@ -1,0 +1,366 @@
+<?php
+
+namespace Tests\Feature\Requests\Suprimento;
+
+use App\Http\Requests\Suprimento\EditSolicitacaoSuprimentoRequest;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+/**
+ * Testes para EditSolicitacaoSuprimentoRequest
+ * 
+ * Testa:
+ * - Autorização (can editSolicitacao)
+ * - Validação de dados do proponente e suprido
+ * - CPF obrigatório para ambos
+ * - Setor obrigatório
+ * - Mensagens de erro em português
+ */
+class EditSolicitacaoSuprimentoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $proprietario;
+    protected User $gestor;
+    protected Suprimento $suprimento;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->proprietario = User::factory()->create(['role' => 'demandante']);
+        $this->gestor = User::factory()->create(['role' => 'gestor']);
+        
+        $this->suprimento = Suprimento::factory()->create([
+            'proprietario_id' => $this->proprietario->id,
+            'status' => 'novo',
+        ]);
+    }
+
+    /** @test */
+    public function proprietario_can_edit_solicitacao()
+    {
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->proprietario);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->suprimento));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function validation_passes_with_complete_data()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_siape' => '1234567',
+            'proponente_cargo' => 'Técnico Administrativo',
+            'proponente_setor' => 'Tecnologia da Informação',
+            'proponente_ramal' => '1234',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_siape' => '7654321',
+            'suprido_cargo' => 'Analista Financeiro',
+            'suprido_setor' => 'Financeiro',
+            'suprido_ramal' => '5678',
+            'prazo_dias' => 60,
+            'justificativa_prazo' => 'Prazo necessário para conclusão',
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function proponente_nome_is_required()
+    {
+        $data = [
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Nome do proponente obrigatório.', $validator->errors()->first('proponente_nome'));
+    }
+
+    /** @test */
+    public function proponente_cpf_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('CPF do proponente obrigatório.', $validator->errors()->first('proponente_cpf'));
+    }
+
+    /** @test */
+    public function proponente_cargo_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Cargo do proponente obrigatório.', $validator->errors()->first('proponente_cargo'));
+    }
+
+    /** @test */
+    public function proponente_setor_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Setor do proponente obrigatório.', $validator->errors()->first('proponente_setor'));
+    }
+
+    /** @test */
+    public function suprido_nome_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Nome do suprido obrigatório.', $validator->errors()->first('suprido_nome'));
+    }
+
+    /** @test */
+    public function suprido_cpf_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('CPF do suprido obrigatório.', $validator->errors()->first('suprido_cpf'));
+    }
+
+    /** @test */
+    public function suprido_cargo_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Cargo do suprido obrigatório.', $validator->errors()->first('suprido_cargo'));
+    }
+
+    /** @test */
+    public function suprido_setor_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Setor do suprido obrigatório.', $validator->errors()->first('suprido_setor'));
+    }
+
+    /** @test */
+    public function prazo_dias_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo obrigatório.', $validator->errors()->first('prazo_dias'));
+    }
+
+    /** @test */
+    public function prazo_dias_must_be_integer()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 'texto',
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo deve ser um número inteiro.', $validator->errors()->first('prazo_dias'));
+    }
+
+    /** @test */
+    public function prazo_dias_must_be_at_least_1()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 0,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo deve ser no mínimo 1 dia.', $validator->errors()->first('prazo_dias'));
+    }
+
+    /** @test */
+    public function siape_and_ramal_are_optional()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function justificativa_prazo_is_optional()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'suprido_nome' => 'Maria',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new EditSolicitacaoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /**
+     * Cria um mock de Route com parâmetro 'suprimento'
+     */
+    protected function createMockRoute(Suprimento $suprimento)
+    {
+        return new class($suprimento) {
+            public function __construct(protected Suprimento $suprimento) {}
+            public function parameter($key) {
+                return $key === 'suprimento' ? $this->suprimento : null;
+            }
+        };
+    }
+}

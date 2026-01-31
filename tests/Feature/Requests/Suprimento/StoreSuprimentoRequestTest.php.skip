@@ -1,0 +1,354 @@
+<?php
+
+namespace Tests\Feature\Requests\Suprimento;
+
+use App\Http\Requests\Suprimento\StoreSuprimentoRequest;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+/**
+ * Testes para StoreSuprimentoRequest
+ * 
+ * Testa:
+ * - Autorização (can create Suprimento)
+ * - Validação de campos obrigatórios (proponente e suprido)
+ * - Validação de valores numéricos positivos
+ * - Prazo de dias (60 ou 90)
+ * - Justificativa obrigatória para 90 dias
+ * - Mensagens de erro em português
+ */
+class StoreSuprimentoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+    protected User $gestor;
+    protected User $demandante;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create(['role' => 'admin']);
+        $this->gestor = User::factory()->create(['role' => 'gestor']);
+        $this->demandante = User::factory()->create(['role' => 'demandante']);
+    }
+
+    /** @test */
+    public function admin_can_create_suprimento()
+    {
+        $request = new StoreSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->admin);
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function gestor_can_create_suprimento()
+    {
+        $request = new StoreSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->gestor);
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function validation_passes_with_valid_data()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cpf' => '123.456.789-00',
+            'proponente_siape' => '1234567',
+            'proponente_cargo' => 'Técnico',
+            'proponente_setor' => 'TI',
+            'proponente_ramal' => '1234',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cpf' => '987.654.321-00',
+            'suprido_siape' => '7654321',
+            'suprido_cargo' => 'Analista',
+            'suprido_setor' => 'Financeiro',
+            'suprido_ramal' => '5678',
+            'valor_material' => 1000.00,
+            'valor_servicos' => 500.00,
+            'valor_transporte' => 200.00,
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function proponente_nome_is_required()
+    {
+        $data = [
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Nome do proponente obrigatório.', $validator->errors()->first('proponente_nome'));
+    }
+
+    /** @test */
+    public function proponente_cargo_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Cargo do proponente obrigatório.', $validator->errors()->first('proponente_cargo'));
+    }
+
+    /** @test */
+    public function suprido_nome_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Nome do suprido obrigatório.', $validator->errors()->first('suprido_nome'));
+    }
+
+    /** @test */
+    public function suprido_cargo_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Cargo do suprido obrigatório.', $validator->errors()->first('suprido_cargo'));
+    }
+
+    /** @test */
+    public function prazo_dias_is_required()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo obrigatório.', $validator->errors()->first('prazo_dias'));
+    }
+
+    /** @test */
+    public function prazo_dias_must_be_60_or_90()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 45,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo deve ser 60 ou 90 dias.', $validator->errors()->first('prazo_dias'));
+    }
+
+    /** @test */
+    public function justificativa_prazo_is_required_when_prazo_is_90_dias()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 90,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Justificativa obrigatória para prazo de 90 dias.', $validator->errors()->first('justificativa_prazo'));
+    }
+
+    /** @test */
+    public function justificativa_prazo_is_not_required_when_prazo_is_60_dias()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function justificativa_prazo_cannot_exceed_1000_characters()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 90,
+            'justificativa_prazo' => str_repeat('a', 1001),
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Justificativa não pode exceder 1000 caracteres.', $validator->errors()->first('justificativa_prazo'));
+    }
+
+    /** @test */
+    public function valor_material_is_optional_but_must_be_numeric()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+            'valor_material' => 'texto',
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Valor de material deve ser numérico.', $validator->errors()->first('valor_material'));
+    }
+
+    /** @test */
+    public function valor_servicos_is_optional_but_must_be_numeric()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+            'valor_servicos' => 'texto',
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Valor de serviços deve ser numérico.', $validator->errors()->first('valor_servicos'));
+    }
+
+    /** @test */
+    public function valor_transporte_is_optional_but_must_be_numeric()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+            'valor_transporte' => 'texto',
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Valor de transporte deve ser numérico.', $validator->errors()->first('valor_transporte'));
+    }
+
+    /** @test */
+    public function valores_cannot_be_negative()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+            'valor_material' => -100,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+    }
+
+    /** @test */
+    public function valores_can_be_zero()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+            'valor_material' => 0,
+            'valor_servicos' => 0,
+            'valor_transporte' => 0,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function optional_fields_are_accepted()
+    {
+        $data = [
+            'proponente_nome' => 'João Silva',
+            'proponente_cargo' => 'Técnico',
+            'suprido_nome' => 'Maria Santos',
+            'suprido_cargo' => 'Analista',
+            'prazo_dias' => 60,
+        ];
+
+        $request = new StoreSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+}

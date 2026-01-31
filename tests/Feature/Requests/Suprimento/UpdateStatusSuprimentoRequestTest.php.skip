@@ -1,0 +1,185 @@
+<?php
+
+namespace Tests\Feature\Requests\Suprimento;
+
+use App\Http\Requests\Suprimento\UpdateStatusSuprimentoRequest;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+/**
+ * Testes para UpdateStatusSuprimentoRequest
+ * 
+ * Testa:
+ * - Autorização (can updateStatus)
+ * - Validação de status obrigatório
+ * - Validação de valores permitidos para status
+ * - Mensagens de erro em português
+ */
+class UpdateStatusSuprimentoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+    protected User $gestor;
+    protected User $demandante;
+    protected Suprimento $suprimento;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create(['role' => 'admin']);
+        $this->gestor = User::factory()->create(['role' => 'gestor']);
+        $this->demandante = User::factory()->create(['role' => 'demandante']);
+        
+        $this->suprimento = Suprimento::factory()->create([
+            'proprietario_id' => $this->demandante->id,
+            'status' => 'novo',
+        ]);
+    }
+
+    /** @test */
+    public function admin_can_update_status()
+    {
+        $request = new UpdateStatusSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->admin);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->suprimento));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function gestor_can_update_status()
+    {
+        $request = new UpdateStatusSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->gestor);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->suprimento));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function validation_passes_with_novo_status()
+    {
+        $data = ['status' => 'novo'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function validation_passes_with_ativo_status()
+    {
+        $data = ['status' => 'ativo'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function validation_passes_with_em_execucao_status()
+    {
+        $data = ['status' => 'em_execucao'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function validation_passes_with_em_prestacao_status()
+    {
+        $data = ['status' => 'em_prestacao'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function validation_passes_with_finalizado_status()
+    {
+        $data = ['status' => 'finalizado'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function status_is_required()
+    {
+        $data = [];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Status obrigatório.', $validator->errors()->first('status'));
+    }
+
+    /** @test */
+    public function status_must_be_valid_value()
+    {
+        $data = ['status' => 'invalido'];
+
+        $request = new UpdateStatusSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Status inválido. Opções: novo, ativo, em_execucao, em_prestacao ou finalizado.', $validator->errors()->first('status'));
+    }
+
+    /** @test */
+    public function accepts_all_valid_status_values()
+    {
+        $validStatuses = ['novo', 'ativo', 'em_execucao', 'em_prestacao', 'finalizado'];
+
+        foreach ($validStatuses as $status) {
+            $data = ['status' => $status];
+
+            $request = new UpdateStatusSuprimentoRequest();
+            $validator = Validator::make($data, $request->rules(), $request->messages());
+
+            $this->assertTrue($validator->passes(), "Status '{$status}' deveria ser válido.");
+        }
+    }
+
+    /** @test */
+    public function rejects_invalid_status_values()
+    {
+        $invalidStatuses = ['pendente', 'cancelado', 'arquivado', 'random'];
+
+        foreach ($invalidStatuses as $status) {
+            $data = ['status' => $status];
+
+            $request = new UpdateStatusSuprimentoRequest();
+            $validator = Validator::make($data, $request->rules(), $request->messages());
+
+            $this->assertFalse($validator->passes(), "Status '{$status}' não deveria ser válido.");
+        }
+    }
+
+    /**
+     * Cria um mock de Route com parâmetro 'suprimento'
+     */
+    protected function createMockRoute(Suprimento $suprimento)
+    {
+        return new class($suprimento) {
+            public function __construct(protected Suprimento $suprimento) {}
+            public function parameter($key) {
+                return $key === 'suprimento' ? $this->suprimento : null;
+            }
+        };
+    }
+}

@@ -1,0 +1,398 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class SuprimentoPolicyTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $admin;
+    protected User $demandante;
+    protected User $suprido;
+    protected User $gestor;
+    protected User $dicom;
+    protected User $ordenador;
+    protected User $conformidade;
+
+    protected Suprimento $suprimento;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->admin = User::factory()->create(['role' => 'admin']);
+        $this->demandante = User::factory()->create(['role' => 'demandante']);
+        $this->suprido = User::factory()->create(['role' => 'suprido']);
+        $this->gestor = User::factory()->create(['role' => 'gestor']);
+        $this->dicom = User::factory()->create(['role' => 'dicom']);
+        $this->ordenador = User::factory()->create(['role' => 'ordenador']);
+        $this->conformidade = User::factory()->create(['role' => 'conformidade']);
+
+        $this->suprimento = Suprimento::factory()->create(['user_id' => $this->demandante->id]);
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_view_any_suprimentos()
+    {
+        $this->assertTrue($this->admin->can('viewAny', Suprimento::class));
+    }
+
+    /**
+     * @test
+     */
+    public function demandante_can_view_any_suprimentos()
+    {
+        $this->assertTrue($this->demandante->can('viewAny', Suprimento::class));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_view_specific_suprimento()
+    {
+        $this->assertTrue($this->admin->can('view', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_view_own_suprimento()
+    {
+        $this->assertTrue($this->demandante->can('view', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function suprido_can_view_own_suprimento()
+    {
+        $suprimento = Suprimento::factory()->create(['user_id' => $this->suprido->id]);
+        $this->assertTrue($this->suprido->can('view', $suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function gestor_can_view_all_suprimentos()
+    {
+        $this->assertTrue($this->gestor->can('view', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function dicom_can_view_all_suprimentos()
+    {
+        $this->assertTrue($this->dicom->can('view', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function ordenador_can_view_suprimentos()
+    {
+        $this->assertTrue($this->ordenador->can('view', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function non_proprietario_cannot_view_suprimento()
+    {
+        $other_suprimento = Suprimento::factory()->create(['user_id' => User::factory()->create(['role' => 'demandante'])->id]);
+        $this->assertFalse($this->demandante->can('view', $other_suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_demandante_suprido_can_create_suprimento()
+    {
+        $this->assertTrue($this->admin->can('create', Suprimento::class));
+        $this->assertTrue($this->demandante->can('create', Suprimento::class));
+        $this->assertTrue($this->suprido->can('create', Suprimento::class));
+    }
+
+    /**
+     * @test
+     */
+    public function gestor_cannot_create_suprimento()
+    {
+        $this->assertFalse($this->gestor->can('create', Suprimento::class));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_edit_any_suprimento()
+    {
+        $this->assertTrue($this->admin->can('edit', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_edit_own_suprimento_in_novo_status()
+    {
+        $this->suprimento->update(['status' => 'novo']);
+        $this->assertTrue($this->demandante->can('edit', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_edit_own_suprimento_in_ativo_status()
+    {
+        $this->suprimento->update(['status' => 'ativo']);
+        $this->assertTrue($this->demandante->can('edit', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_cannot_edit_own_suprimento_in_other_status()
+    {
+        $this->suprimento->update(['status' => 'em_execucao']);
+        $this->assertFalse($this->demandante->can('edit', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_cannot_edit_other_suprimento()
+    {
+        $other_suprimento = Suprimento::factory()->create(['user_id' => User::factory()->create(['role' => 'demandante'])->id]);
+        $this->assertFalse($this->demandante->can('edit', $other_suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function only_admin_and_gestor_can_edit_processo()
+    {
+        $this->assertTrue($this->admin->can('editProcesso', $this->suprimento));
+        $this->assertTrue($this->gestor->can('editProcesso', $this->suprimento));
+        $this->assertFalse($this->demandante->can('editProcesso', $this->suprimento));
+        $this->assertFalse($this->suprido->can('editProcesso', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_edit_solicitacao()
+    {
+        $this->assertTrue($this->admin->can('editSolicitacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_edit_solicitacao_in_novo_status()
+    {
+        $this->suprimento->update(['status' => 'novo']);
+        $this->assertTrue($this->demandante->can('editSolicitacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_cannot_edit_solicitacao_in_other_status()
+    {
+        $this->suprimento->update(['status' => 'em_execucao']);
+        $this->assertFalse($this->demandante->can('editSolicitacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function only_admin_and_gestor_can_update_status()
+    {
+        $this->assertTrue($this->admin->can('updateStatus', $this->suprimento));
+        $this->assertTrue($this->gestor->can('updateStatus', $this->suprimento));
+        $this->assertFalse($this->demandante->can('updateStatus', $this->suprimento));
+        $this->assertFalse($this->suprido->can('updateStatus', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_view_documents()
+    {
+        $this->assertTrue($this->admin->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_view_documents()
+    {
+        $this->assertTrue($this->demandante->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function gestor_can_view_documents()
+    {
+        $this->assertTrue($this->gestor->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function dicom_can_view_documents()
+    {
+        $this->assertTrue($this->dicom->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function ordenador_can_view_documents()
+    {
+        $this->assertTrue($this->ordenador->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function conformidade_cannot_view_documents()
+    {
+        $this->assertFalse($this->conformidade->can('viewDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_generate_documents()
+    {
+        $this->assertTrue($this->admin->can('generateDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_generate_documents()
+    {
+        $this->assertTrue($this->demandante->can('generateDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function gestor_can_generate_documents()
+    {
+        $this->assertTrue($this->gestor->can('generateDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function dicom_can_generate_documents()
+    {
+        $this->assertTrue($this->dicom->can('generateDocuments', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_view_saldo()
+    {
+        $this->assertTrue($this->admin->can('viewSaldo', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_view_saldo()
+    {
+        $this->assertTrue($this->demandante->can('viewSaldo', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function gestor_can_view_saldo()
+    {
+        $this->assertTrue($this->gestor->can('viewSaldo', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_manage_conformidade()
+    {
+        $this->assertTrue($this->admin->can('manageConformidade', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function conformidade_can_manage_conformidade()
+    {
+        $this->assertTrue($this->conformidade->can('manageConformidade', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_manage_conformidade()
+    {
+        $this->assertTrue($this->demandante->can('manageConformidade', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_add_conformidade_observacao()
+    {
+        $this->assertTrue($this->admin->can('addConformidadeObservacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function conformidade_can_add_conformidade_observacao()
+    {
+        $this->assertTrue($this->conformidade->can('addConformidadeObservacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_can_add_conformidade_observacao()
+    {
+        $this->assertTrue($this->demandante->can('addConformidadeObservacao', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function admin_can_julge_conformidade()
+    {
+        $this->assertTrue($this->admin->can('julgueConformidade', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function conformidade_can_julge_conformidade()
+    {
+        $this->assertTrue($this->conformidade->can('julgueConformidade', $this->suprimento));
+    }
+
+    /**
+     * @test
+     */
+    public function proprietario_cannot_julge_conformidade()
+    {
+        $this->assertFalse($this->demandante->can('julgueConformidade', $this->suprimento));
+    }
+}

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Diagnóstico de Login - SisSuprimentos</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: Arial; padding: 20px; background: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 30px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        h1 { color: #333; }
+        .test { margin: 20px 0; padding: 15px; background: #f9f9f9; border-left: 4px solid #4CAF50; }
+        .fail { border-left-color: #f44336; }
+        pre { background: #272822; color: #f8f8f2; padding: 15px; border-radius: 4px; overflow-x: auto; }
+        .btn { background: #4CAF50; color: white; padding: 10px 20px; border: none; border-radius: 4px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn:hover { background: #45a049; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🔍 Diagnóstico do Sistema de Login</h1>
+        
+        <div class="test">
+            <h3>✅ Cookies Habilitados</h3>
+            <p id="cookieTest">Testando...</p>
+        </div>
+        
+        <div class="test">
+            <h3>✅ Session Storage</h3>
+            <p id="sessionTest">Testando...</p>
+        </div>
+        
+        <div class="test">
+            <h3>🔑 CSRF Token Disponível</h3>
+            <p id="csrfTest">Testando...</p>
+        </div>
+        
+        <div class="test">
+            <h3>🌐 Navegador e Configurações</h3>
+            <pre id="browserInfo"></pre>
+        </div>
+        
+        <div style="margin-top: 30px;">
+            <a href="/" class="btn">← Voltar ao Sistema</a>
+            <button class="btn" onclick="limparTudo()">🗑️ Limpar Tudo e Testar</button>
+        </div>
+        
+        <div style="margin-top: 30px; padding: 20px; background: #fff3cd; border-radius: 4px;">
+            <h3>📋 Instruções para Resolver Erro 419:</h3>
+            <ol>
+                <li>Clique em "Limpar Tudo e Testar" acima</li>
+                <li>Se não resolver, pressione <strong>Ctrl+Shift+Delete</strong></li>
+                <li>Selecione "Cookies e outros dados do site"</li>
+                <li>Período: "Desde sempre"</li>
+                <li>Clique em "Limpar dados"</li>
+                <li>Feche o navegador completamente</li>
+                <li>Abra novamente e teste</li>
+            </ol>
+            <p><strong>Dica:</strong> Use modo anônimo (Ctrl+Shift+N) para testes rápidos.</p>
+        </div>
+    </div>
+    
+    <script>
+        // Teste de Cookies
+        document.cookie = "test=1";
+        const cookiesEnabled = document.cookie.indexOf("test=1") !== -1;
+        document.getElementById('cookieTest').innerHTML = cookiesEnabled 
+            ? '✅ Cookies estão habilitados' 
+            : '❌ Cookies estão BLOQUEADOS - habilite nas configurações do navegador!';
+        document.getElementById('cookieTest').parentElement.className = cookiesEnabled ? 'test' : 'test fail';
+        
+        // Teste de Session Storage
+        try {
+            sessionStorage.setItem('test', '1');
+            const sessionEnabled = sessionStorage.getItem('test') === '1';
+            document.getElementById('sessionTest').innerHTML = sessionEnabled 
+                ? '✅ Session Storage funcional' 
+                : '❌ Session Storage não funcional';
+            document.getElementById('sessionTest').parentElement.className = sessionEnabled ? 'test' : 'test fail';
+        } catch(e) {
+            document.getElementById('sessionTest').innerHTML = '❌ Session Storage bloqueado: ' + e.message;
+            document.getElementById('sessionTest').parentElement.className = 'test fail';
+        }
+        
+        // Teste de CSRF Token
+        const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+        const hasCsrf = csrfMeta !== null;
+        document.getElementById('csrfTest').innerHTML = hasCsrf 
+            ? '✅ Token CSRF encontrado: ' + (csrfMeta ? csrfMeta.content.substring(0, 20) + '...' : '')
+            : '❌ Token CSRF não encontrado!';
+        document.getElementById('csrfTest').parentElement.className = hasCsrf ? 'test' : 'test fail';
+        
+        // Info do Navegador
+        const info = {
+            'User Agent': navigator.userAgent,
+            'Cookies Habilitados': navigator.cookieEnabled ? 'Sim' : 'Não',
+            'Idioma': navigator.language,
+            'URL Atual': window.location.href,
+            'Protocol': window.location.protocol,
+            'Cookies Atuais': document.cookie || '(nenhum)',
+            'Session Storage': typeof(Storage) !== "undefined" ? 'Suportado' : 'Não suportado',
+            'Local Storage': typeof(Storage) !== "undefined" ? 'Suportado' : 'Não suportado'
+        };
+        
+        document.getElementById('browserInfo').textContent = JSON.stringify(info, null, 2);
+        
+        function limparTudo() {
+            // Limpar cookies
+            document.cookie.split(";").forEach(function(c) {
+                document.cookie = c.replace(/^ +/, "").replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/");
+            });
+            
+            // Limpar storages
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+            } catch(e) {}
+            
+            alert('✅ Cookies e storage limpos!\n\nAgora tente fazer login novamente.');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>

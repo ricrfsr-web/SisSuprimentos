@@ -1,0 +1,256 @@
+<?php
+
+namespace Tests\Feature\Requests\Suprimento;
+
+use App\Http\Requests\Suprimento\EditProcessoSuprimentoRequest;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Validator;
+use Tests\TestCase;
+
+/**
+ * Testes para EditProcessoSuprimentoRequest
+ * 
+ * Testa:
+ * - Autorização (can editProcesso)
+ * - Validação de processo MAE obrigatório
+ * - Validação de datas (data_fim >= data_inicio)
+ * - Mensagens de erro em português
+ */
+class EditProcessoSuprimentoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $gestor;
+    protected User $demandante;
+    protected Suprimento $suprimento;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->gestor = User::factory()->create(['role' => 'gestor']);
+        $this->demandante = User::factory()->create(['role' => 'demandante']);
+        
+        $this->suprimento = Suprimento::factory()->create([
+            'proprietario_id' => $this->demandante->id,
+        ]);
+    }
+
+    /** @test */
+    public function gestor_can_edit_processo()
+    {
+        $request = new EditProcessoSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->gestor);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->suprimento));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function demandante_cannot_edit_processo()
+    {
+        $request = new EditProcessoSuprimentoRequest();
+        $request->setUserResolver(fn() => $this->demandante);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->suprimento));
+
+        $this->assertFalse($request->authorize());
+    }
+
+    /** @test */
+    public function validation_passes_with_valid_data()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function processo_mae_is_required()
+    {
+        $data = [
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Processo MAE obrigatório.', $validator->errors()->first('processo_mae'));
+    }
+
+    /** @test */
+    public function processo_mae_cannot_exceed_255_characters()
+    {
+        $data = [
+            'processo_mae' => str_repeat('a', 256),
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Processo MAE não pode exceder 255 caracteres.', $validator->errors()->first('processo_mae'));
+    }
+
+    /** @test */
+    public function data_inicio_is_required()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Data de início obrigatória.', $validator->errors()->first('data_inicio'));
+    }
+
+    /** @test */
+    public function data_inicio_must_be_valid_date()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => 'invalid-date',
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Data de início inválida.', $validator->errors()->first('data_inicio'));
+    }
+
+    /** @test */
+    public function data_fim_is_required()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Data de término obrigatória.', $validator->errors()->first('data_fim'));
+    }
+
+    /** @test */
+    public function data_fim_must_be_valid_date()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => 'invalid-date',
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Data de término inválida.', $validator->errors()->first('data_fim'));
+    }
+
+    /** @test */
+    public function data_fim_must_be_after_or_equal_data_inicio()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->subDays(1)->format('Y-m-d'),
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Data de término deve ser igual ou após a data de início.', $validator->errors()->first('data_fim'));
+    }
+
+    /** @test */
+    public function data_fim_can_be_equal_to_data_inicio()
+    {
+        $date = now()->format('Y-m-d');
+        
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => $date,
+            'data_fim' => $date,
+            'prazo_prestacao' => now()->addDays(90)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertTrue($validator->passes());
+    }
+
+    /** @test */
+    public function prazo_prestacao_is_required()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo de prestação obrigatório.', $validator->errors()->first('prazo_prestacao'));
+    }
+
+    /** @test */
+    public function prazo_prestacao_must_be_valid_date()
+    {
+        $data = [
+            'processo_mae' => '23080.123456/2024-78',
+            'data_inicio' => now()->format('Y-m-d'),
+            'data_fim' => now()->addDays(60)->format('Y-m-d'),
+            'prazo_prestacao' => 'invalid-date',
+        ];
+
+        $request = new EditProcessoSuprimentoRequest();
+        $validator = Validator::make($data, $request->rules(), $request->messages());
+
+        $this->assertFalse($validator->passes());
+        $this->assertEquals('Prazo de prestação inválido.', $validator->errors()->first('prazo_prestacao'));
+    }
+
+    /**
+     * Cria um mock de Route com parâmetro 'suprimento'
+     */
+    protected function createMockRoute(Suprimento $suprimento)
+    {
+        return new class($suprimento) {
+            public function __construct(protected Suprimento $suprimento) {}
+            public function parameter($key) {
+                return $key === 'suprimento' ? $this->suprimento : null;
+            }
+        };
+    }
+}

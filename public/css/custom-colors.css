@@ -1,0 +1,427 @@
+/* Sistema de Cores Otimizado - SisSuprimentos */
+
+/* ============================================
+   VARIÁVEIS CSS - TEMA CLARO E ESCURO
+   ============================================ */
+:root {
+    /* Backgrounds */
+    --bg-primary: #ffffff;
+    --bg-secondary: #f8f9fa;
+    --bg-card: #ffffff;
+    --bg-hover: rgba(0, 0, 0, 0.02);
+    
+    /* Textos */
+    --text-primary: #212529;
+    --text-secondary: #6c757d;
+    --text-muted: #adb5bd;
+    
+    /* Bordas e Sombras */
+    --border-color: #dee2e6;
+    --border-radius: 0.5rem;
+    --card-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.05);
+    --card-shadow-hover: 0 0.25rem 1rem rgba(0, 0, 0, 0.1);
+    
+    /* Navbar */
+    --navbar-bg: linear-gradient(135deg, #0d6efd 0%, #0a58ca 100%);
+    --navbar-text: #ffffff;
+    --navbar-hover: rgba(255, 255, 255, 0.15);
+    
+    /* Status Colors - Soft palette */
+    --status-novo: #e9ecef;
+    --status-execucao: #d1e7dd;
+    --status-prestacao: #fff3cd;
+    --status-aguardando: #cfe2ff;
+    --status-finalizado: #badbcc;
+    --status-rejeitado: #f8d7da;
+    
+    /* Transições */
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.3s ease;
+}
+
+[data-theme="dark"] {
+    --bg-primary: #1a1d20;
+    --bg-secondary: #212529;
+    --bg-card: #2b3035;
+    --bg-hover: rgba(255, 255, 255, 0.05);
+    
+    --text-primary: #e9ecef;
+    --text-secondary: #adb5bd;
+    --text-muted: #6c757d;
+    
+    --border-color: #495057;
+    --card-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.3);
+    --card-shadow-hover: 0 0.25rem 1rem rgba(0, 0, 0, 0.5);
+    
+    --navbar-bg: linear-gradient(135deg, #1a1d20 0%, #2b3035 100%);
+}
+
+/* ============================================
+   ESTILOS BASE
+   ============================================ */
+body {
+    background-color: var(--bg-secondary) !important;
+    color: var(--text-primary) !important;
+    transition: background-color var(--transition-normal), color var(--transition-normal);
+}
+
+h1, h2, h3, h4, h5, h6, p, label, td, th, li {
+    color: var(--text-primary) !important;
+}
+
+a:not(.btn):not(.nav-link):not(.dropdown-item):not(.navbar-brand) {
+    transition: color var(--transition-fast);
+}
+
+small, .small, .text-muted {
+    color: var(--text-secondary) !important;
+}
+
+/* ============================================
+   CARDS - Visual limpo e moderno
+   ============================================ */
+.card {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--border-radius) !important;
+    box-shadow: var(--card-shadow) !important;
+    transition: box-shadow var(--transition-fast);
+}
+
+.card:hover {
+    box-shadow: var(--card-shadow-hover) !important;
+}
+
+.card-header {
+    background-color: transparent !important;
+    color: var(--text-primary) !important;
+    border-bottom: 2px solid var(--border-color) !important;
+    font-weight: 600;
+    padding: 1rem 1.25rem;
+}
+
+.card-body, .card-footer {
+    color: var(--text-primary) !important;
+}
+
+.card-footer {
+    background-color: transparent !important;
+    border-top-color: var(--border-color) !important;
+}
+
+/* ============================================
+   FORMULÁRIOS
+   ============================================ */
+.form-control, .form-select {
+    background-color: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+    border-radius: calc(var(--border-radius) - 0.125rem) !important;
+    transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.form-control:focus, .form-select:focus {
+    background-color: var(--bg-primary) !important;
+    color: var(--text-primary) !important;
+    border-color: #0d6efd;
+    box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+}
+
+/* ============================================
+   TABELAS
+   ============================================ */
+.table {
+    color: var(--text-primary) !important;
+}
+
+.table > :not(caption) > * > * {
+    background-color: transparent !important;
+    border-bottom-color: var(--border-color) !important;
+}
+
+.table-hover tbody tr {
+    transition: background-color var(--transition-fast);
+}
+
+.table-hover tbody tr:hover {
+    background-color: var(--bg-hover) !important;
+}
+
+/* ============================================
+   MODALS
+   ============================================ */
+.modal-content {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-radius: var(--border-radius) !important;
+}
+
+.modal-header {
+    border-bottom-color: var(--border-color) !important;
+}
+
+.modal-footer {
+    border-top-color: var(--border-color) !important;
+}
+
+/* ============================================
+   DROPDOWNS & LIST GROUPS
+   ============================================ */
+.dropdown-menu {
+    background-color: var(--bg-card) !important;
+    border-color: var(--border-color) !important;
+    border-radius: var(--border-radius) !important;
+    box-shadow: var(--card-shadow) !important;
+}
+
+.dropdown-item {
+    color: var(--text-primary) !important;
+    transition: background-color var(--transition-fast);
+}
+
+.dropdown-item:hover, .dropdown-item:focus {
+    background-color: var(--bg-hover) !important;
+}
+
+.list-group-item {
+    background-color: var(--bg-card) !important;
+    color: var(--text-primary) !important;
+    border-color: var(--border-color) !important;
+}
+
+.alert {
+    border-color: var(--border-color) !important;
+}
+
+[data-theme="dark"] .text-dark {
+    color: var(--text-primary) !important;
+}
+
+[data-theme="dark"] .bg-light {
+    background-color: var(--bg-secondary) !important;
+}
+
+/* ============================================
+   NAVBAR - Estilo clean e moderno
+   ============================================ */
+.navbar {
+    background: var(--navbar-bg) !important;
+    box-shadow: 0 0.125rem 0.5rem rgba(0, 0, 0, 0.075);
+    border: none !important;
+}
+
+.navbar-brand {
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    color: var(--navbar-text) !important;
+}
+
+.navbar .nav-link, 
+.navbar .nav-link span, 
+.navbar-nav .nav-item span,
+.navbar-nav span {
+    color: var(--navbar-text) !important;
+    transition: all var(--transition-fast);
+}
+
+.nav-link:hover, 
+.nav-link:focus, 
+button.nav-link:hover {
+    background-color: var(--navbar-hover) !important;
+    border-radius: calc(var(--border-radius) - 0.125rem);
+}
+
+button.nav-link {
+    padding: 0.5rem 1rem;
+    display: inline-flex;
+    align-items: center;
+}
+
+#darkModeToggle {
+    color: var(--navbar-text) !important;
+    opacity: 0.9;
+    transition: all var(--transition-fast);
+}
+
+#darkModeToggle:hover {
+    opacity: 1;
+    transform: scale(1.1);
+}
+
+/* ============================================
+   BADGES - Sistema unificado de status
+   ============================================ */
+.badge {
+    border-radius: calc(var(--border-radius) - 0.25rem);
+    font-weight: 500;
+    padding: 0.35em 0.75em;
+    font-size: 0.875rem;
+    border: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.badge-lg {
+    padding: 0.5em 1em;
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+/* Status Suprimentos */
+.badge-status-novo {
+    background-color: #e9ecef !important;
+    color: #495057 !important;
+    border-color: #ced4da;
+}
+
+.badge-status-ativo,
+.badge-status-em_execucao {
+    background-color: #cfe2ff !important;
+    color: #084298 !important;
+    border-color: #9ec5fe;
+}
+
+.badge-status-prestacao_contas,
+.badge-status-em_prestacao {
+    background-color: #fff3cd !important;
+    color: #664d03 !important;
+    border-color: #ffe69c;
+}
+
+.badge-status-aguardando_julgamento,
+.badge-status-aguardando_suprido,
+.badge-status-aguardando_ordenador,
+.badge-status-aguardando,
+.badge-status-aguardando_ateste,
+.badge-status-pendente {
+    background-color: #ffe5d0 !important;
+    color: #984c0c !important;
+    border-color: #ffcd9e;
+}
+
+.badge-status-aprovado_para_compra,
+.badge-status-comprado {
+    background-color: #d1e7dd !important;
+    color: #0a3622 !important;
+    border-color: #a3cfbb;
+}
+
+.badge-status-finalizado,
+.badge-status-atestado {
+    background-color: #badbcc !important;
+    color: #0f5132 !important;
+    border-color: #9ac9b5;
+    font-weight: 600;
+}
+
+.badge-status-rejeitado_ordenador {
+    background-color: #f8d7da !important;
+    color: #842029 !important;
+    border-color: #f1aeb5;
+}
+
+.badge-status-retorno_demandante,
+.badge-status-retorno_dicom,
+.badge-status-retorno_suprido {
+    background-color: #f5d5e8 !important;
+    color: #6d2143 !important;
+    border-color: #e7b8d4;
+}
+
+.badge-status-cancelado,
+.badge-status-nao_comprado {
+    background-color: #e9ecef !important;
+    color: #495057 !important;
+    border-color: #ced4da;
+}
+
+.badge-status-parcial {
+    background-color: #fff3cd !important;
+    color: #664d03 !important;
+    border-color: #ffe69c;
+}
+
+/* Naturezas de Despesa */
+.badge-natureza {
+    font-weight: 600;
+    font-size: 0.9rem;
+    padding: 0.4em 0.75em;
+}
+
+.badge-natureza-339030 { background-color: #ffd6e7 !important; color: #6d214f !important; border-color: #ffb3d1; }
+.badge-natureza-339033 { background-color: #cfe2ff !important; color: #084298 !important; border-color: #9ec5fe; }
+.badge-natureza-339036 { background-color: #d1f2eb !important; color: #0c5132 !important; border-color: #a3e4d7; }
+.badge-natureza-339039 { background-color: #ffe5d0 !important; color: #984c0c !important; border-color: #ffcd9e; }
+.badge-natureza-339147 { background-color: #e7d6ff !important; color: #4a1d7e !important; border-color: #d1b3ff; }
+.badge-natureza-339092 { background-color: #fff3cd !important; color: #664d03 !important; border-color: #ffe69c; }
+
+/* Classificação Orçamentária */
+.badge-classificacao {
+    background-color: #e7f3ff !important;
+    color: #084298 !important;
+    border-color: #b6d4fe;
+    font-weight: 500;
+    font-size: 0.875rem;
+}
+
+/* Diferenças */
+.badge-economia {
+    background-color: #d1e7dd !important;
+    color: #0f5132 !important;
+    border-color: #a3cfbb;
+}
+
+.badge-excesso {
+    background-color: #f8d7da !important;
+    color: #842029 !important;
+    border-color: #f1aeb5;
+}
+
+.badge-exato {
+    background-color: #e9ecef !important;
+    color: #495057 !important;
+    border-color: #ced4da;
+}
+
+/* ============================================
+   BOTÕES - Preferência por outline
+   ============================================ */
+.btn {
+    border-radius: calc(var(--border-radius) - 0.125rem);
+    font-weight: 500;
+    transition: all var(--transition-fast);
+}
+
+.btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 0.25rem 0.5rem rgba(0, 0, 0, 0.1);
+}
+
+.btn:active {
+    transform: translateY(0);
+}
+
+/* ============================================
+   UTILITÁRIOS
+   ============================================ */
+.fs-7 { font-size: 0.9rem !important; }
+.fs-8 { font-size: 0.85rem !important; }
+
+.info-label {
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.text-small-muted {
+    font-size: 0.85rem;
+    color: var(--text-secondary);
+}
+
+.section-spacing {
+    margin-top: 1.5rem;
+    margin-bottom: 1.5rem;
+}
+
+

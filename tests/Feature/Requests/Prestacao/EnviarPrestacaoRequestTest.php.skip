@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature\Requests\Prestacao;
+
+use App\Http\Requests\Prestacao\EnviarPrestacaoRequest;
+use App\Models\PrestacaoContas;
+use App\Models\Suprimento;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/**
+ * Testes para EnviarPrestacaoRequest
+ * 
+ * Testa:
+ * - Autorização (can enviarParaConformidade)
+ * - Não há validações de campos (apenas autorização)
+ */
+class EnviarPrestacaoRequestTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected User $proprietario;
+    protected User $otherUser;
+    protected Suprimento $suprimento;
+    protected PrestacaoContas $prestacao;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->proprietario = User::factory()->create(['role' => 'demandante']);
+        $this->otherUser = User::factory()->create(['role' => 'demandante']);
+        
+        $this->suprimento = Suprimento::factory()->create([
+            'proprietario_id' => $this->proprietario->id,
+        ]);
+
+        $this->prestacao = PrestacaoContas::factory()->create([
+            'suprimento_id' => $this->suprimento->id,
+            'status' => 'em_elaboracao',
+        ]);
+    }
+
+    /** @test */
+    public function proprietario_can_enviar_prestacao_para_conformidade()
+    {
+        $request = new EnviarPrestacaoRequest();
+        $request->setUserResolver(fn() => $this->proprietario);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->prestacao));
+
+        $this->assertTrue($request->authorize());
+    }
+
+    /** @test */
+    public function other_user_cannot_enviar_prestacao_para_conformidade()
+    {
+        $request = new EnviarPrestacaoRequest();
+        $request->setUserResolver(fn() => $this->otherUser);
+        $request->setRouteResolver(fn() => $this->createMockRoute($this->prestacao));
+
+        $this->assertFalse($request->authorize());
+    }
+
+    /** @test */
+    public function request_has_no_validation_rules()
+    {
+        $request = new EnviarPrestacaoRequest();
+        
+        $this->assertEmpty($request->rules());
+    }
+
+    /**
+     * Cria um mock de Route com parâmetro 'prestacao'
+     */
+    protected function createMockRoute(PrestacaoContas $prestacao)
+    {
+        return new class($prestacao) {
+            public function __construct(protected PrestacaoContas $prestacao) {}
+            public function parameter($key) {
+                return $key === 'prestacao' ? $this->prestacao : null;
+            }
+        };
+    }
+}
